@@ -2,8 +2,9 @@ package com.student.controller;
 
 import com.student.entity.User;
 import com.student.service.UserService;
+import com.student.util.ApiResponse;
+import com.student.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -18,87 +19,64 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 @CrossOrigin(origins = "*")
 public class AuthController {
-    
+
     @Autowired
     private UserService userService;
-    
+
     /**
      * 用户注册
      */
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> register(@Validated @RequestBody User user) {
-        Map<String, Object> response = new HashMap<>();
-        
         try {
             User createdUser = userService.register(user);
-            // 不返回密码
             createdUser.setPassword(null);
-            
-            response.put("success", true);
-            response.put("data", createdUser);
-            response.put("message", "注册成功");
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            return ApiResponse.created(createdUser, "注册成功");
         } catch (IllegalArgumentException e) {
-            response.put("success", false);
-            response.put("message", e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+            return ApiResponse.badRequest(e.getMessage());
         }
     }
-    
+
     /**
      * 用户登录
      */
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> credentials) {
-        Map<String, Object> response = new HashMap<>();
-        
         String username = credentials.get("username");
         String password = credentials.get("password");
-        
+
         try {
             String token = userService.login(username, password);
             User user = userService.findByUsername(username).orElse(null);
-            
             if (user != null) {
-                user.setPassword(null); // 不返回密码
+                user.setPassword(null);
             }
-            
-            response.put("success", true);
-            response.put("token", token);
-            response.put("user", user);
-            response.put("message", "登录成功");
-            return ResponseEntity.ok(response);
+
+            Map<String, Object> extra = new HashMap<>();
+            extra.put("token", token);
+            extra.put("user", user);
+            return ApiResponse.okWithExtra(null, "登录成功", extra);
         } catch (IllegalArgumentException e) {
-            response.put("success", false);
-            response.put("message", e.getMessage());
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            return ApiResponse.unauthorized(e.getMessage());
         }
     }
-    
+
     /**
      * 获取当前用户信息
      */
     @GetMapping("/current")
     public ResponseEntity<Map<String, Object>> getCurrentUser(@RequestHeader("Authorization") String authHeader) {
-        Map<String, Object> response = new HashMap<>();
-        
         try {
-            // 从 Header 中提取 token
             String token = authHeader.replace("Bearer ", "");
-            String username = com.student.util.JwtUtil.class.newInstance().extractUsername(token);
-            
+            String username = new JwtUtil().extractUsername(token);
+
             User user = userService.findByUsername(username).orElse(null);
             if (user != null) {
-                user.setPassword(null); // 不返回密码
+                user.setPassword(null);
             }
-            
-            response.put("success", true);
-            response.put("data", user);
-            return ResponseEntity.ok(response);
+            return ApiResponse.ok(user);
         } catch (Exception e) {
-            response.put("success", false);
-            response.put("message", "获取用户信息失败");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            return ApiResponse.unauthorized("获取用户信息失败");
         }
     }
 }
