@@ -113,8 +113,6 @@ export default {
         const studentsRes = await getStudents()
         if (studentsRes.success) {
           this.stats.totalStudents = studentsRes.total || 0
-          
-          // 统计班级数量（去重）
           const classes = new Set(studentsRes.data.map(s => s.className))
           this.stats.totalClasses = classes.size
         }
